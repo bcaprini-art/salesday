@@ -1,0 +1,147 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  clerkId   String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  accounts   Account[]
+  people     Person[]
+  digests    DailyDigest[]
+}
+
+model Account {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  domain      String?
+  description String?  @db.Text
+  industry    String?
+  isPublic    Boolean  @default(false)
+  ticker      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  people      Person[]
+  competitors Competitor[]
+  newsItems   NewsItem[]
+  stockData   StockSnapshot[]
+  filings     SecFiling[]
+
+  @@index([userId])
+}
+
+model Person {
+  id          String   @id @default(cuid())
+  userId      String
+  accountId   String?
+  name        String
+  title       String?
+  linkedinUrl String?
+  email       String?
+  notes       String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account     Account?  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  newsItems   NewsItem[]
+
+  @@index([userId])
+  @@index([accountId])
+}
+
+model Competitor {
+  id          String   @id @default(cuid())
+  userId      String
+  accountId   String
+  name        String
+  website     String?
+  description String?  @db.Text
+  notes       String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  newsItems   NewsItem[]
+
+  @@index([accountId])
+}
+
+model NewsItem {
+  id            String    @id @default(cuid())
+  source        String    // "newsapi" | "rss" | "sec" | "linkedin"
+  title         String
+  url           String
+  summary       String?   @db.Text
+  publishedAt   DateTime
+  isProcessed   Boolean   @default(false)
+  accountId     String?
+  personId      String?
+  competitorId  String?
+
+  account       Account?  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  person        Person?   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  competitor    Competitor? @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@index([personId])
+  @@index([publishedAt])
+}
+
+model StockSnapshot {
+  id            String   @id @default(cuid())
+  accountId     String
+  date          DateTime
+  open          Decimal  @db.Decimal(10, 2)
+  close         Decimal  @db.Decimal(10, 2)
+  high          Decimal  @db.Decimal(10, 2)
+  low           Decimal  @db.Decimal(10, 2)
+  volume        BigInt
+  changePercent Decimal  @db.Decimal(5, 2)
+
+  account       Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, date])
+  @@index([accountId, date])
+}
+
+model SecFiling {
+  id          String   @id @default(cuid())
+  accountId   String
+  type        String   // "10-K" | "10-Q"
+  filingDate  DateTime
+  periodEnd   DateTime
+  summary     String?  @db.Text
+  rawUrl      String
+  createdAt   DateTime @default(now())
+
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@index([filingDate])
+}
+
+model DailyDigest {
+  id          String   @id @default(cuid())
+  userId      String
+  date        DateTime
+  content     Json
+  deliveredAt DateTime?
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
